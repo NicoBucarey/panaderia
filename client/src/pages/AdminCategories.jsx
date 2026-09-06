@@ -67,6 +67,8 @@ function AdminCategories() {
   const handleConfirmAction = async () => {
     try {
       if (modal.action === "save") {
+        const isCreating = !modal.targetId
+
         if (modal.targetId) {
           await updateCategory(modal.targetId, modal.value)
           setToast({ isVisible: true, message: `"${modal.value}" actualizada correctamente`, type: "success" })
@@ -77,6 +79,11 @@ function AdminCategories() {
 
         setModal((prev) => ({ ...prev, isOpen: false }))
         setTimeout(() => {
+          if (isCreating) {
+            navigate("/admin")
+            return
+          }
+
           resetForm()
           loadCategories()
         }, 500)

@@ -4,7 +4,8 @@ services:
       context: ./client
       dockerfile: Dockerfile
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "80:80"
     restart: unless-stopped
@@ -21,6 +22,12 @@ services:
         condition: service_healthy
     expose:
       - "5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   db:
@@ -38,6 +45,9 @@ services:
 
   migrate:
     image: panaderia-api:latest
+    build:
+      context: ./server
+      dockerfile: Dockerfile
     profiles: ["migrate"]
     env_file:
       - ./env/api.env
@@ -45,6 +55,20 @@ services:
       db:
         condition: service_healthy
     command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+
+  seed:
+    image: panaderia-api:latest
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    profiles: ["seed"]
+    env_file:
+      - ./env/api.env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["npm", "run", "seed"]
     restart: "no"
 
 volumes:

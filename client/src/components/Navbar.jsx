@@ -88,12 +88,17 @@ function Navbar() {
             Redes
           </a>
           {isAuthenticated ? (
-            <button
-              onClick={handleLogout}
-              className="text-red-500 hover:text-red-700 font-medium"
-            >
-              Cerrar sesión
-            </button>
+            <>
+              <a href="/admin" className="hover:text-yellow-600" onClick={handleNavClick}>
+                Admin
+              </a>
+              <button
+                onClick={handleLogout}
+                className="text-red-500 hover:text-red-700 font-medium"
+              >
+                Cerrar sesión
+              </button>
+            </>
           ) : (
             <a href="/admin/login" className="hover:text-yellow-600" onClick={handleNavClick}>
               Admin
@@ -154,12 +159,21 @@ function Navbar() {
                 <div className="mx-3 my-1 h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
 
                 {isAuthenticated ? (
-                  <button
-                    onClick={handleLogout}
-                    className="rounded-2xl px-4 py-3 text-[15px] font-semibold text-red-600 transition-all duration-200 hover:bg-red-50 hover:text-red-700"
-                  >
-                    Cerrar sesión
-                  </button>
+                  <>
+                    <a
+                      href="/admin"
+                      className="rounded-2xl bg-slate-900 px-4 py-3 text-[15px] font-semibold text-white transition-all duration-200 hover:bg-slate-800"
+                      onClick={handleNavClick}
+                    >
+                      Admin
+                    </a>
+                    <button
+                      onClick={handleLogout}
+                      className="rounded-2xl px-4 py-3 text-[15px] font-semibold text-red-600 transition-all duration-200 hover:bg-red-50 hover:text-red-700"
+                    >
+                      Cerrar sesión
+                    </button>
+                  </>
                 ) : (
                   <a 
                     href="/admin/login" 

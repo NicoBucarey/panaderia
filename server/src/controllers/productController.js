@@ -71,8 +71,8 @@ export async function createProduct(req, res, next) {
   try {
     const payload = sanitizeProductPayload(req.body);
 
-    if (!payload.name || !payload.description || !payload.categoryId) {
-      return res.status(400).json({ error: "Nombre, descripción, categoría y precio son obligatorios", message: "Nombre, descripción, categoría y precio son obligatorios" });
+    if (!payload.name || !payload.categoryId) {
+      return res.status(400).json({ error: "Nombre, categoría y precio son obligatorios", message: "Nombre, categoría y precio son obligatorios" });
     }
 
     const category = await prisma.category.findUnique({ where: { id: payload.categoryId } });
@@ -106,8 +106,8 @@ export async function updateProduct(req, res, next) {
       imageUrl: req.body.imageUrl ?? req.body.image ?? existing.imageUrl,
     });
 
-    if (!nextPayload.name || !nextPayload.description || !nextPayload.categoryId) {
-      return res.status(400).json({ error: "Nombre, descripción, categoría y precio son obligatorios", message: "Nombre, descripción, categoría y precio son obligatorios" });
+    if (!nextPayload.name || !nextPayload.categoryId) {
+      return res.status(400).json({ error: "Nombre, categoría y precio son obligatorios", message: "Nombre, categoría y precio son obligatorios" });
     }
 
     const category = await prisma.category.findUnique({ where: { id: nextPayload.categoryId } });

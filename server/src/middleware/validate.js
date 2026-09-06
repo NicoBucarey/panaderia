@@ -52,11 +52,11 @@ function normalizePrice(value) {
 }
 
 export function validateCreateProduct(req, res, next) {
-  const { name, description, categoryId, price, varieties, unidadVenta, available, imageUrl, imagePublicId } = req.body ?? {};
+  const { name, categoryId, price, varieties, varietiesText, unidadVenta, available, image, imageUrl, imagePublicId } = req.body ?? {};
   const normalizedPrice = normalizePrice(price);
 
-  if (!String(name ?? "").trim() || !String(description ?? "").trim()) {
-    return res.status(400).json({ message: "Nombre y descripción son obligatorios" });
+  if (!String(name ?? "").trim()) {
+    return res.status(400).json({ error: "El nombre es obligatorio", message: "El nombre es obligatorio" });
   }
 
   if (categoryId === undefined || categoryId === null || Number(categoryId) <= 0) {
@@ -67,15 +67,22 @@ export function validateCreateProduct(req, res, next) {
     return res.status(400).json({ message: "El precio debe ser un número válido y no negativo" });
   }
 
+  const normalizedVarieties = Array.isArray(varieties)
+    ? varieties
+    : String(varietiesText ?? "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
   req.body = {
     name: String(name).trim(),
-    description: String(description).trim(),
+    description: "",
     categoryId: Number(categoryId),
     price: normalizedPrice,
-    varieties: Array.isArray(varieties) ? varieties.map((item) => String(item).trim()).filter(Boolean) : [],
+    varieties: normalizedVarieties.map((item) => String(item).trim()).filter(Boolean),
     unidadVenta: String(unidadVenta ?? "unidad").trim() || "unidad",
     available: available !== undefined ? Boolean(available) : true,
-    imageUrl: imageUrl ?? null,
+    imageUrl: imageUrl ?? image ?? null,
     imagePublicId: imagePublicId ?? null,
   };
 
@@ -87,10 +94,6 @@ export function validateUpdateProduct(req, res, next) {
 
   if (payload.name !== undefined && !String(payload.name).trim()) {
     return res.status(400).json({ message: "El nombre no puede quedar vacío" });
-  }
-
-  if (payload.description !== undefined && !String(payload.description).trim()) {
-    return res.status(400).json({ message: "La descripción no puede quedar vacía" });
   }
 
   if (payload.categoryId !== undefined && (Number(payload.categoryId) <= 0 || !Number.isFinite(Number(payload.categoryId)))) {
@@ -106,7 +109,17 @@ export function validateUpdateProduct(req, res, next) {
   }
 
   if (payload.varieties !== undefined && !Array.isArray(payload.varieties)) {
-    return res.status(400).json({ message: "Las variedades deben enviarse como un arreglo" });
+    payload.varieties = String(payload.varieties)
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  if (payload.varieties === undefined && payload.varietiesText !== undefined) {
+    payload.varieties = String(payload.varietiesText)
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
   }
 
   if (payload.varieties) {

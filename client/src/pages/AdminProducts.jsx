@@ -114,6 +114,7 @@ function AdminProducts() {
   const handleConfirmAction = async () => {
     try {
       if (modal.action === "save") {
+        const isCreating = !modal.targetId
         const payload = {
           ...form,
           categoryId: parseInt(form.categoryId),
@@ -137,6 +138,11 @@ function AdminProducts() {
 
         setModal((prev) => ({ ...prev, isOpen: false }))
         setTimeout(() => {
+          if (isCreating) {
+            navigate("/admin")
+            return
+          }
+
           resetForm()
           loadData()
         }, 500)

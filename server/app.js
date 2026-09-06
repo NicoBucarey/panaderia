@@ -15,12 +15,15 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(helmet());
 
-const allowedOrigins = [
+const configuredOrigins = env.CORS_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean);
+const developmentOrigins = [
   "http://localhost:5173",
   "http://localhost:3000",
   "http://127.0.0.1:5173",
-  ...env.CORS_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean),
 ];
+const allowedOrigins = env.NODE_ENV === "production"
+  ? configuredOrigins
+  : [...developmentOrigins, ...configuredOrigins];
 
 app.use(
   cors({
