@@ -9,6 +9,54 @@ export const API_URL = import.meta.env.VITE_API_URL ?? (
   import.meta.env.DEV ? "http://localhost:5000" : ""
 )
 
+async function parseResponse(request, { fallbackMessage, networkMessage }) {
+  let response
+  let responseText
+
+  try {
+    response = await request
+    responseText = await response.text()
+  } catch {
+    throw new Error(networkMessage || "No se pudo conectar con el servidor. Verificá tu conexión e intentá nuevamente.")
+  }
+
+  let data
+  let isJson = false
+  if (responseText.trim()) {
+    try {
+      data = JSON.parse(responseText)
+      isJson = true
+    } catch {
+      data = undefined
+    }
+  }
+
+  const isHtml = response.headers.get("content-type")?.includes("text/html")
+    || /^\s*</.test(responseText)
+  const serverMessage = data && typeof data === "object"
+    ? [data.error, data.message].find((message) => typeof message === "string" && message.trim())
+    : null
+
+  if (!response.ok) {
+    const message = serverMessage
+      || (isHtml
+        ? `${fallbackMessage} El servidor devolvió una respuesta inesperada.`
+        : fallbackMessage)
+    const error = new Error(`${message} (HTTP ${response.status})`)
+    error.status = response.status
+    throw error
+  }
+
+  if (!isJson) {
+    const message = isHtml
+      ? `${fallbackMessage} El servidor devolvió una respuesta HTML inesperada.`
+      : "El servidor devolvió una respuesta no válida."
+    throw new Error(`${message} (HTTP ${response.status})`)
+  }
+
+  return data
+}
+
 /**
  * PRODUCTOS - Rutas públicas (sin autenticación)
  */
@@ -122,7 +170,7 @@ export const createProduct = async (productData) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/products`, {
+    const request = fetch(`${API_URL}/api/products`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -131,13 +179,9 @@ export const createProduct = async (productData) => {
       body: JSON.stringify(productData)
     })
     
-    const data = await response.json()
-    
-    if (!response.ok) {
-      throw new Error(data.error || "Error al crear producto")
-    }
-    
-    return data
+    return await parseResponse(request, {
+      fallbackMessage: "No se pudo crear el producto.",
+    })
   } catch (error) {
     console.error("Error en createProduct:", error)
     throw error
@@ -156,7 +200,7 @@ export const updateProduct = async (id, productData) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/products/${id}`, {
+    const request = fetch(`${API_URL}/api/products/${id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -165,13 +209,9 @@ export const updateProduct = async (id, productData) => {
       body: JSON.stringify(productData)
     })
     
-    const data = await response.json()
-    
-    if (!response.ok) {
-      throw new Error(data.error || "Error al actualizar producto")
-    }
-    
-    return data
+    return await parseResponse(request, {
+      fallbackMessage: "No se pudo actualizar el producto.",
+    })
   } catch (error) {
     console.error(`Error en updateProduct(${id}):`, error)
     throw error
@@ -371,7 +411,7 @@ export const uploadImage = async (file) => {
     const formData = new FormData()
     formData.append("image", file)
 
-    const response = await fetch(`${API_URL}/api/upload`, {
+    const request = fetch(`${API_URL}/api/upload`, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${token}`
@@ -380,13 +420,10 @@ export const uploadImage = async (file) => {
       // No incluir Content-Type para que el navegador defina el boundary multipart/form-data.
     })
 
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data.error || "Error al subir imagen")
-    }
-
-    return data
+    return await parseResponse(request, {
+      fallbackMessage: "No se pudo subir la imagen. Intentá nuevamente.",
+      networkMessage: "No se pudo subir la imagen. Verificá tu conexión e intentá nuevamente.",
+    })
   } catch (error) {
     console.error("Error en uploadImage:", error)
     throw error

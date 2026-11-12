@@ -19,7 +19,7 @@ export function errorHandler(err, req, res, next) {
     message = "Solo se permite una imagen por solicitud";
   } else if (err.code === "INVALID_FILE_TYPE") {
     status = 400;
-    message = "Solo se permiten imágenes JPEG, PNG o WebP";
+    message = "Solo se permiten imágenes JPEG, PNG, WebP, AVIF o GIF";
   }
 
   res.status(status).json({

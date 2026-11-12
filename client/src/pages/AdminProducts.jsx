@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminBackLink from "../components/AdminBackLink"
 import Modal from "../components/Modal"
@@ -33,12 +33,21 @@ function AdminProducts() {
     varietiesText: "",
     available: true,
   })
+  const [imagePreview, setImagePreview] = useState("")
+  const [imageUploadError, setImageUploadError] = useState("")
+  const imageObjectUrlRef = useRef(null)
   const [uploading, setUploading] = useState(false)
   const [modal, setModal] = useState({ isOpen: false, type: "info", title: "", message: "", action: null, targetId: null })
   const [toast, setToast] = useState({ isVisible: false, message: "", type: "success" })
 
   useEffect(() => {
     loadData()
+  }, [])
+
+  useEffect(() => () => {
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+    }
   }, [])
 
   const loadData = async () => {
@@ -73,17 +82,33 @@ function AdminProducts() {
     const file = event.target.files?.[0]
     if (!file) return
 
+    event.target.value = ""
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+    }
+    const objectUrl = URL.createObjectURL(file)
+    imageObjectUrlRef.current = objectUrl
+    setImagePreview(objectUrl)
+
     try {
       setUploading(true)
       setError(null)
+      setImageUploadError("")
       const result = await uploadImage(file)
       setForm((prev) => ({
         ...prev,
         image: result.url,
         imagePublicId: result.publicId,
       }))
+      setImageUploadError("")
+      setImagePreview(result.url)
+      URL.revokeObjectURL(objectUrl)
+      imageObjectUrlRef.current = null
     } catch (err) {
-      setError(err.message)
+      setImageUploadError(err.message)
+      setImagePreview(form.image)
+      URL.revokeObjectURL(objectUrl)
+      imageObjectUrlRef.current = null
     } finally {
       setUploading(false)
     }
@@ -92,6 +117,11 @@ function AdminProducts() {
   const handleSubmit = (event) => {
     event.preventDefault()
     setError(null)
+
+    if (uploading) {
+      setError("Esperá a que termine la subida de la imagen")
+      return
+    }
 
     if (!form.image) {
       setError("Por favor sube una imagen")
@@ -161,7 +191,13 @@ function AdminProducts() {
   }
 
   const handleEdit = (product) => {
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+      imageObjectUrlRef.current = null
+    }
     setEditingId(product.id)
+    setImageUploadError("")
+    setImagePreview(product.image || "")
     setForm({
       name: product.name,
       price: String(product.price),
@@ -189,6 +225,12 @@ function AdminProducts() {
   }
 
   const resetForm = () => {
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+      imageObjectUrlRef.current = null
+    }
+    setImagePreview("")
+    setImageUploadError("")
     setForm({
       name: "",
       price: "",
@@ -204,9 +246,11 @@ function AdminProducts() {
   }
 
   const renderImagePreview = () => {
-    if (!form.image) return null
+    if (!imagePreview) return null
 
-    const imageUrl = form.image.startsWith("http") ? form.image : `${API_URL}${form.image}`
+    const imageUrl = imagePreview.startsWith("http") || imagePreview.startsWith("blob:")
+      ? imagePreview
+      : `${API_URL}${imagePreview}`
 
     return (
       <div className="mt-3">
@@ -331,15 +375,16 @@ function AdminProducts() {
         </label>
         <input
           type="file"
-          accept=".jpg,.jpeg,.png,.webp,.avif,.gif,image/jpeg,image/png,image/webp,image/avif,image/gif"
+          accept="image/*"
           onChange={handleImageUpload}
           disabled={uploading}
           className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-green-500 focus:border-transparent"
         />
         <p className="mt-2 text-xs text-gray-500">
-          Formatos soportados: JPG, JPEG, PNG, WebP, AVIF y GIF.
+          Seleccioná una imagen. Se permiten JPEG, PNG, WebP, AVIF y GIF.
         </p>
-        {uploading && <p className="text-sm text-gray-500 mt-2">Subiendo...</p>}
+        {uploading && <p className="text-sm text-gray-500 mt-2" role="status">Subiendo imagen...</p>}
+        {imageUploadError && <p className="text-sm text-red-600 mt-2" role="alert">{imageUploadError}</p>}
         {renderImagePreview()}
       </div>
 
@@ -353,6 +398,7 @@ function AdminProducts() {
         <button
           type="button"
           onClick={cancelAction}
+          disabled={uploading}
           className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-6 py-2 rounded-lg font-medium transition-colors"
         >
           Cancelar
@@ -488,6 +534,7 @@ function AdminProducts() {
               <button
                 type="button"
                 onClick={resetForm}
+                disabled={uploading}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-xl text-gray-600 transition-colors hover:bg-gray-200"
                 aria-label="Cerrar modal de edición"
               >
