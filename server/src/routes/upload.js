@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
 import { uploadImage } from "../middleware/upload.js";
 import { cloudinaryService } from "../services/cloudinaryService.js";
+import { processImageBuffer } from "../services/imageProcessingService.js";
 
 const router = Router();
 
@@ -17,7 +18,8 @@ router.post("/", requireAuth, uploadImage.single("image"), async (req, res, next
       return res.status(500).json({ error: message, message });
     }
 
-    const result = await cloudinaryService.uploadBuffer(req.file.buffer, req.file.originalname);
+    const processedBuffer = await processImageBuffer(req.file.buffer);
+    const result = await cloudinaryService.uploadBuffer(processedBuffer, req.file.originalname);
 
     return res.status(201).json({
       url: result.secure_url,

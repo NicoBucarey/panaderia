@@ -17,9 +17,9 @@ export function errorHandler(err, req, res, next) {
   } else if (err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE") {
     status = 400;
     message = "Solo se permite una imagen por solicitud";
-  } else if (err.code === "INVALID_FILE_TYPE") {
+  } else if (err.code === "INVALID_IMAGE") {
     status = 400;
-    message = "Solo se permiten imágenes JPEG, PNG, WebP, AVIF o GIF";
+    message = "El archivo no es una imagen válida o no se pudo procesar.";
   }
 
   res.status(status).json({

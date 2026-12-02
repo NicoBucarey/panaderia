@@ -34,6 +34,7 @@ function AdminProducts() {
     available: true,
   })
   const [imagePreview, setImagePreview] = useState("")
+  const [imagePreviewUnavailable, setImagePreviewUnavailable] = useState(false)
   const [imageUploadError, setImageUploadError] = useState("")
   const imageObjectUrlRef = useRef(null)
   const [uploading, setUploading] = useState(false)
@@ -89,6 +90,7 @@ function AdminProducts() {
     const objectUrl = URL.createObjectURL(file)
     imageObjectUrlRef.current = objectUrl
     setImagePreview(objectUrl)
+    setImagePreviewUnavailable(false)
 
     try {
       setUploading(true)
@@ -102,11 +104,13 @@ function AdminProducts() {
       }))
       setImageUploadError("")
       setImagePreview(result.url)
+      setImagePreviewUnavailable(false)
       URL.revokeObjectURL(objectUrl)
       imageObjectUrlRef.current = null
     } catch (err) {
       setImageUploadError(err.message)
       setImagePreview(form.image)
+      setImagePreviewUnavailable(false)
       URL.revokeObjectURL(objectUrl)
       imageObjectUrlRef.current = null
     } finally {
@@ -198,6 +202,7 @@ function AdminProducts() {
     setEditingId(product.id)
     setImageUploadError("")
     setImagePreview(product.image || "")
+    setImagePreviewUnavailable(false)
     setForm({
       name: product.name,
       price: String(product.price),
@@ -230,6 +235,7 @@ function AdminProducts() {
       imageObjectUrlRef.current = null
     }
     setImagePreview("")
+    setImagePreviewUnavailable(false)
     setImageUploadError("")
     setForm({
       name: "",
@@ -255,12 +261,18 @@ function AdminProducts() {
     return (
       <div className="mt-3">
         <p className="text-sm text-gray-600 mb-2">Vista previa:</p>
-        <img
-          src={imageUrl}
-          alt="preview"
-          className="h-32 w-auto rounded-lg border border-gray-300"
-          onError={() => console.error("Error cargando preview:", imageUrl)}
-        />
+        {imagePreviewUnavailable ? (
+          <p className="text-sm text-gray-500" role="status">
+            La vista previa no está disponible en este navegador. La imagen se procesará al subirla.
+          </p>
+        ) : (
+          <img
+            src={imageUrl}
+            alt="preview"
+            className="h-32 w-auto rounded-lg border border-gray-300"
+            onError={() => setImagePreviewUnavailable(true)}
+          />
+        )}
       </div>
     )
   }
@@ -381,9 +393,9 @@ function AdminProducts() {
           className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-green-500 focus:border-transparent"
         />
         <p className="mt-2 text-xs text-gray-500">
-          Seleccioná una imagen. Se permiten JPEG, PNG, WebP, AVIF y GIF.
+          Seleccioná una imagen. Se optimizará automáticamente al subirla.
         </p>
-        {uploading && <p className="text-sm text-gray-500 mt-2" role="status">Subiendo imagen...</p>}
+        {uploading && <p className="text-sm text-gray-500 mt-2" role="status">Procesando y subiendo imagen...</p>}
         {imageUploadError && <p className="text-sm text-red-600 mt-2" role="alert">{imageUploadError}</p>}
         {renderImagePreview()}
       </div>
