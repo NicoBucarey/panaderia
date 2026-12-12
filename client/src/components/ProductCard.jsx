@@ -4,11 +4,28 @@ import { ENABLE_WHATSAPP } from "../config/features"
 import { getLocalProductImageCandidates } from "../utils/productImageFallbacks"
 import { API_URL } from "../services/api"
 
-function ProductCard({ product }) {
+function getPrimaryImageUrl(product) {
+  if (!product.image) return ""
+  if (product.image.startsWith("/productos/")) return product.image
+
+  const localhostUpload = product.image.match(/^https?:\/\/localhost(?::\d+)?(\/uploads\/.*)$/i)
+  if (localhostUpload) {
+    return `${API_URL}${localhostUpload[1]}`
+  }
+
+  if (product.image.startsWith("http")) return product.image
+
+  return `${API_URL}${product.image}`
+}
+
+function ProductCardContent({ product }) {
+  const localFallbacks = getLocalProductImageCandidates(product.name)
+  const primaryImageUrl = getPrimaryImageUrl(product)
+  const initialImageSrc = primaryImageUrl || localFallbacks[0] || ""
   const [imageLoaded, setImageLoaded] = useState(false)
-  const [imageError, setImageError] = useState(false)
-  const [imageSrc, setImageSrc] = useState("")
-  const [fallbackIndex, setFallbackIndex] = useState(-1)
+  const [imageError, setImageError] = useState(!initialImageSrc)
+  const [imageSrc, setImageSrc] = useState(initialImageSrc)
+  const [fallbackIndex, setFallbackIndex] = useState(primaryImageUrl ? -1 : initialImageSrc ? 0 : -1)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isModalVisible, setIsModalVisible] = useState(false)
 
@@ -29,31 +46,17 @@ function ProductCard({ product }) {
     }
   }, [])
 
-  const localFallbacks = getLocalProductImageCandidates(product.name)
+  function closeModal() {
+    setIsModalOpen(false)
 
-  const getPrimaryImageUrl = () => {
-    if (!product.image) return ""
-    if (product.image.startsWith("/productos/")) return product.image
-
-    const localhostUpload = product.image.match(/^https?:\/\/localhost(?::\d+)?(\/uploads\/.*)$/i)
-    if (localhostUpload) {
-      return `${API_URL}${localhostUpload[1]}`
+    if (closeTimeoutRef.current) {
+      window.clearTimeout(closeTimeoutRef.current)
     }
 
-    if (product.image.startsWith("http")) return product.image
-
-    return `${API_URL}${product.image}`
+    closeTimeoutRef.current = window.setTimeout(() => {
+      setIsModalVisible(false)
+    }, 220)
   }
-
-  useEffect(() => {
-    const primaryImageUrl = getPrimaryImageUrl()
-    const nextImageSrc = primaryImageUrl || localFallbacks[0] || ""
-
-    setImageSrc(nextImageSrc)
-    setImageLoaded(false)
-    setImageError(!nextImageSrc)
-    setFallbackIndex(primaryImageUrl ? -1 : nextImageSrc ? 0 : -1)
-  }, [product.id, product.image, product.name])
 
   useEffect(() => {
     if (!isModalVisible) return
@@ -86,18 +89,6 @@ function ProductCard({ product }) {
     requestAnimationFrame(() => {
       setIsModalOpen(true)
     })
-  }
-
-  const closeModal = () => {
-    setIsModalOpen(false)
-
-    if (closeTimeoutRef.current) {
-      window.clearTimeout(closeTimeoutRef.current)
-    }
-
-    closeTimeoutRef.current = window.setTimeout(() => {
-      setIsModalVisible(false)
-    }, 220)
   }
 
   const handleImageError = () => {
@@ -236,36 +227,44 @@ function ProductCard({ product }) {
           onClick={closeModal}
         >
           <div
-            className={`relative w-full max-w-3xl rounded-3xl bg-white p-4 shadow-2xl transition-all duration-200 ${
+            className={`relative w-full max-w-3xl rounded-3xl bg-white p-3 shadow-2xl transition-all duration-200 sm:p-5 ${
               isModalOpen
                 ? "translate-y-0 scale-100 opacity-100"
                 : "translate-y-4 scale-95 opacity-0"
             }`}
             onClick={(event) => event.stopPropagation()}
           >
-            <button
-              onClick={closeModal}
-              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-2xl text-white transition-colors hover:bg-black"
-            >
-              ✕
-            </button>
+            <div className="mb-3 flex min-h-12 items-center justify-between gap-3 sm:mb-4">
+              <h3 className="min-w-0 break-words text-lg font-semibold text-gray-900 sm:text-xl">
+                {product.name}
+              </h3>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xl text-gray-700 transition-colors hover:bg-gray-200"
+                aria-label="Cerrar imagen"
+              >
+                ✕
+              </button>
+            </div>
 
-            <div className="flex h-[60vh] min-h-[320px] items-center justify-center overflow-hidden rounded-2xl bg-stone-100 sm:h-[65vh] md:h-[70vh] md:min-h-[420px]">
+            <div className="flex h-[min(65dvh,42rem)] min-h-48 items-center justify-center overflow-hidden rounded-2xl bg-stone-100">
               <img
                 src={imageSrc}
                 alt={product.name}
                 className="h-full w-full object-contain"
               />
             </div>
-
-            <h3 className="pt-4 text-center text-xl font-semibold text-gray-900">
-              {product.name}
-            </h3>
           </div>
         </div>
       )}
     </>
   )
+}
+
+function ProductCard({ product }) {
+  const imageKey = `${product.id}:${product.image || ""}:${product.name}`
+  return <ProductCardContent key={imageKey} product={product} />
 }
 
 export default ProductCard

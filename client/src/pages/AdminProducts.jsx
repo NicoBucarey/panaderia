@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import AdminBackLink from "../components/AdminBackLink"
 import Modal from "../components/Modal"
@@ -19,6 +19,7 @@ function AdminProducts() {
   const isCreateMode = searchParams.get("mode") === "create"
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
+  const [productSearch, setProductSearch] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [editingId, setEditingId] = useState(null)
@@ -41,17 +42,11 @@ function AdminProducts() {
   const [modal, setModal] = useState({ isOpen: false, type: "info", title: "", message: "", action: null, targetId: null })
   const [toast, setToast] = useState({ isVisible: false, message: "", type: "success" })
 
-  useEffect(() => {
-    loadData()
-  }, [])
+  const visibleProducts = products.filter((product) =>
+    String(product.name || "").toLocaleLowerCase("es").includes(productSearch.trim().toLocaleLowerCase("es"))
+  )
 
-  useEffect(() => () => {
-    if (imageObjectUrlRef.current) {
-      URL.revokeObjectURL(imageObjectUrlRef.current)
-    }
-  }, [])
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
@@ -61,15 +56,27 @@ function AdminProducts() {
       ])
       setProducts(productsData)
       setCategories(categoriesData)
-      if (categoriesData.length > 0 && !form.categoryId) {
-        setForm((prev) => ({ ...prev, categoryId: String(categoriesData[0].id), unidadVenta: "unidad" }))
+      if (categoriesData.length > 0) {
+        setForm((prev) => prev.categoryId
+          ? prev
+          : { ...prev, categoryId: String(categoriesData[0].id), unidadVenta: "unidad" })
       }
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  useEffect(() => () => {
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+    }
+  }, [])
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target
@@ -342,6 +349,7 @@ function AdminProducts() {
             <option value="docena">Docena</option>
             <option value="porcion">Porción</option>
             <option value="kg">kg</option>
+            <option value="100 gr">100 gr</option>
           </select>
         </div>
       </div>
@@ -420,7 +428,7 @@ function AdminProducts() {
   )
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
       <Toast
         isVisible={toast.isVisible}
         message={toast.message}
@@ -457,7 +465,7 @@ function AdminProducts() {
           <div className="bg-white rounded-lg shadow-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">
-                Productos ({products.length})
+                Productos ({visibleProducts.length})
               </h2>
             </div>
 
@@ -468,54 +476,128 @@ function AdminProducts() {
                 No hay productos aún. ¡Crea uno para comenzar!
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-100 border-b border-gray-200">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Nombre</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Categoría</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Precio</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Unidad</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Variedades</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Stock</th>
-                      <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {products.map((product) => (
-                      <tr key={product.id} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 font-medium text-gray-900">{product.name}</td>
-                        <td className="px-6 py-4 text-gray-600">{product.Category.name}</td>
-                        <td className="px-6 py-4 font-semibold text-green-600">${product.price.toFixed(2)}</td>
-                        <td className="px-6 py-4 text-gray-600">{product.unidadVenta || "unidad"}</td>
-                        <td className="px-6 py-4 text-gray-600">
-                          {Array.isArray(product.varieties) && product.varieties.length > 0
-                            ? `${product.varieties.length} variedad${product.varieties.length !== 1 ? "es" : ""}`
-                            : "-"}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${product.available ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                            {product.available ? "En stock" : "Sin stock"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 space-x-2">
-                          <button
-                            onClick={() => handleEdit(product)}
-                            className="text-blue-600 hover:text-blue-800 font-medium text-sm"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            onClick={() => handleDelete(product.id, product.name)}
-                            className="text-red-600 hover:text-red-800 font-medium text-sm"
-                          >
-                            Eliminar
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div>
+                <div className="border-b border-gray-200 p-4 sm:px-6">
+                  <label htmlFor="product-search" className="sr-only">Buscar producto por nombre</label>
+                  <input
+                    id="product-search"
+                    type="search"
+                    value={productSearch}
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    placeholder="🔎 Buscar producto..."
+                    className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  />
+                </div>
+
+                {visibleProducts.length === 0 ? (
+                  <p className="p-6 text-center text-gray-600">
+                    No se encontraron productos con ese nombre.
+                  </p>
+                ) : (
+                  <>
+                    <div className="space-y-4 p-4 md:hidden">
+                      {visibleProducts.map((product) => {
+                        const varieties = Array.isArray(product.varieties) ? product.varieties : []
+                        return (
+                          <article key={product.id} className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                            <div>
+                              <h3 className="break-words text-lg font-semibold text-gray-900">{product.name}</h3>
+                              <p className="mt-1 text-sm text-gray-600">
+                                Categoría: {product.Category?.name || "Sin categoría"}
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 text-sm">
+                              <div>
+                                <p className="text-gray-500">Precio</p>
+                                <p className="font-semibold text-green-700">
+                                  ${Number(product.price).toFixed(2)} / {product.unidadVenta || "unidad"}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-gray-500">Variedades</p>
+                                <p className="break-words font-medium text-gray-800">
+                                  {varieties.length > 0 ? varieties.join(", ") : "-"}
+                                </p>
+                              </div>
+                              <div className="col-span-2">
+                                <p className="text-gray-500">Estado de stock</p>
+                                <span className={`mt-1 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${product.available ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>
+                                  {product.available ? "En stock" : "Sin stock"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex gap-3 border-t border-gray-100 pt-3">
+                              <button
+                                onClick={() => handleEdit(product)}
+                                className="min-h-12 flex-1 rounded-lg bg-blue-50 px-4 py-3 font-semibold text-blue-700 hover:bg-blue-100"
+                              >
+                                Editar
+                              </button>
+                              <button
+                                onClick={() => handleDelete(product.id, product.name)}
+                                className="min-h-12 flex-1 rounded-lg bg-red-50 px-4 py-3 font-semibold text-red-700 hover:bg-red-100"
+                              >
+                                Eliminar
+                              </button>
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
+
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full">
+                        <thead className="border-b border-gray-200 bg-gray-100">
+                          <tr>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Nombre</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Categoría</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Precio</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Unidad</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Variedades</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Stock</th>
+                            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                          {visibleProducts.map((product) => (
+                            <tr key={product.id} className="hover:bg-gray-50">
+                              <td className="px-6 py-4 font-medium text-gray-900">{product.name}</td>
+                              <td className="px-6 py-4 text-gray-600">{product.Category?.name || "Sin categoría"}</td>
+                              <td className="px-6 py-4 font-semibold text-green-600">${Number(product.price).toFixed(2)}</td>
+                              <td className="px-6 py-4 text-gray-600">{product.unidadVenta || "unidad"}</td>
+                              <td className="px-6 py-4 text-gray-600">
+                                {Array.isArray(product.varieties) && product.varieties.length > 0
+                                  ? `${product.varieties.length} variedad${product.varieties.length !== 1 ? "es" : ""}`
+                                  : "-"}
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${product.available ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"}`}>
+                                  {product.available ? "En stock" : "Sin stock"}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex gap-3">
+                                  <button
+                                    onClick={() => handleEdit(product)}
+                                    className="min-h-11 rounded-lg bg-blue-50 px-4 py-2 font-medium text-blue-700 hover:bg-blue-100"
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(product.id, product.name)}
+                                    className="min-h-11 rounded-lg bg-red-50 px-4 py-2 font-medium text-red-700 hover:bg-red-100"
+                                  >
+                                    Eliminar
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -534,8 +616,8 @@ function AdminProducts() {
       />
 
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/50 px-4 py-6">
-          <div className="mx-auto w-full max-w-4xl rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/50 px-3 py-4 sm:px-4 sm:py-6">
+          <div className="mx-auto w-full max-w-4xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-bold text-gray-900">Editar Producto</h2>
