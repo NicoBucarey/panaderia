@@ -9,12 +9,17 @@ export const API_URL = import.meta.env.VITE_API_URL ?? (
   import.meta.env.DEV ? "http://localhost:5000" : ""
 )
 
-async function parseResponse(request, { fallbackMessage, networkMessage }) {
+export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired"
+
+async function parseResponse(request, { fallbackMessage, networkMessage, allowEmpty = false }) {
   let response
   let responseText
 
   try {
     response = await request
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT))
+    }
     responseText = await response.text()
   } catch {
     throw new Error(networkMessage || "No se pudo conectar con el servidor. Verificá tu conexión e intentá nuevamente.")
@@ -45,6 +50,10 @@ async function parseResponse(request, { fallbackMessage, networkMessage }) {
     const error = new Error(`${message} (HTTP ${response.status})`)
     error.status = response.status
     throw error
+  }
+
+  if (!responseText.trim() && allowEmpty) {
+    return null
   }
 
   if (!isJson) {
@@ -230,17 +239,17 @@ export const deleteProduct = async (id) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/products/${id}`, {
+    const request = fetch(`${API_URL}/api/products/${id}`, {
       method: "DELETE",
       headers: {
         "Authorization": `Bearer ${token}`
       }
     })
-    
-    if (!response.ok) {
-      const data = await response.json()
-      throw new Error(data.error || "Error al eliminar producto")
-    }
+
+    await parseResponse(request, {
+      fallbackMessage: "No se pudo eliminar el producto.",
+      allowEmpty: true,
+    })
     
     return { success: true }
   } catch (error) {
@@ -303,7 +312,7 @@ export const createCategory = async (name) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/categories`, {
+    const request = fetch(`${API_URL}/api/categories`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -311,14 +320,10 @@ export const createCategory = async (name) => {
       },
       body: JSON.stringify({ name })
     })
-    
-    const data = await response.json()
-    
-    if (!response.ok) {
-      throw new Error(data.error || "Error al crear categoría")
-    }
-    
-    return data
+
+    return await parseResponse(request, {
+      fallbackMessage: "No se pudo crear la categoría.",
+    })
   } catch (error) {
     console.error("Error en createCategory:", error)
     throw error
@@ -337,7 +342,7 @@ export const updateCategory = async (id, name) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/categories/${id}`, {
+    const request = fetch(`${API_URL}/api/categories/${id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -345,14 +350,10 @@ export const updateCategory = async (id, name) => {
       },
       body: JSON.stringify({ name })
     })
-    
-    const data = await response.json()
-    
-    if (!response.ok) {
-      throw new Error(data.error || "Error al actualizar categoría")
-    }
-    
-    return data
+
+    return await parseResponse(request, {
+      fallbackMessage: "No se pudo actualizar la categoría.",
+    })
   } catch (error) {
     console.error(`Error en updateCategory(${id}):`, error)
     throw error
@@ -371,17 +372,17 @@ export const deleteCategory = async (id) => {
       throw new Error("No hay sesión activa")
     }
     
-    const response = await fetch(`${API_URL}/api/categories/${id}`, {
+    const request = fetch(`${API_URL}/api/categories/${id}`, {
       method: "DELETE",
       headers: {
         "Authorization": `Bearer ${token}`
       }
     })
-    
-    if (!response.ok) {
-      const data = await response.json()
-      throw new Error(data.error || "Error al eliminar categoría")
-    }
+
+    await parseResponse(request, {
+      fallbackMessage: "No se pudo eliminar la categoría.",
+      allowEmpty: true,
+    })
     
     return { success: true }
   } catch (error) {

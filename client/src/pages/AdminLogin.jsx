@@ -1,14 +1,23 @@
-import { useState, useContext } from "react"
-import { useNavigate } from "react-router-dom"
+import { useState, useContext, useEffect } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import { loginAdmin } from "../services/api"
-import { AuthContext } from "../context/AuthContext"
+import { AuthContext } from "../context/auth-context"
 
 function AdminLogin () {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState(null)
+  const location = useLocation()
   const navigate = useNavigate()
+  const [error, setError] = useState(
+    location.state?.sessionExpired ? "Tu sesión expiró. Volvé a iniciar sesión." : null
+  )
   const { login } = useContext(AuthContext)
+
+  useEffect(() => {
+    if (location.state?.sessionExpired) {
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, navigate])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
